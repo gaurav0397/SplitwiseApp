@@ -21,6 +21,11 @@ export interface GroupDataState {
   error: string | null;
 }
 
+interface SnapshotMeta {
+  fromCache: boolean;
+  hasPendingWrites: boolean;
+}
+
 export function useGroupData(
   groupSlug: string | undefined,
   authReady: boolean,
@@ -47,16 +52,31 @@ export function useGroupData(
       return;
     }
 
+    setState((prev) => ({ ...prev, loading: true, error: null }));
+
     const db = getDb();
     let groupLoaded = false;
     let expensesLoaded = false;
     let settlementsLoaded = false;
 
-    const maybeDone = () => {
-      if (groupLoaded && expensesLoaded && settlementsLoaded) {
-        setState((prev) => ({ ...prev, loading: false }));
-      }
+    let groupMeta: SnapshotMeta = { fromCache: true, hasPendingWrites: false };
+    let expensesMeta: SnapshotMeta = { fromCache: true, hasPendingWrites: false };
+    let settlementsMeta: SnapshotMeta = {
+      fromCache: true,
+      hasPendingWrites: false,
     };
+
+    const computeSyncFlags = () => ({
+      fromCache:
+        groupMeta.fromCache ||
+        expensesMeta.fromCache ||
+        settlementsMeta.fromCache,
+      hasPendingWrites:
+        groupMeta.hasPendingWrites ||
+        expensesMeta.hasPendingWrites ||
+        settlementsMeta.hasPendingWrites,
+      loading: !(groupLoaded && expensesLoaded && settlementsLoaded),
+    });
 
     const groupRef = doc(db, 'groups', groupSlug);
     const expensesQuery = query(
@@ -73,11 +93,17 @@ export function useGroupData(
       { includeMetadataChanges: true },
       (snapshot) => {
         groupLoaded = true;
+        groupMeta = {
+          fromCache: snapshot.metadata.fromCache,
+          hasPendingWrites: snapshot.metadata.hasPendingWrites,
+        };
+
         if (!snapshot.exists()) {
           setState((prev) => ({
             ...prev,
             group: null,
             notFound: true,
+            ...computeSyncFlags(),
             loading: false,
             error: null,
           }));
@@ -102,12 +128,9 @@ export function useGroupData(
           ...prev,
           group,
           notFound: false,
-          hasPendingWrites: snapshot.metadata.hasPendingWrites,
-          fromCache: snapshot.metadata.fromCache,
+          ...computeSyncFlags(),
           error: null,
-          loading: !(groupLoaded && expensesLoaded && settlementsLoaded),
         }));
-        maybeDone();
       },
       (err) => {
         setState((prev) => ({
@@ -123,6 +146,11 @@ export function useGroupData(
       { includeMetadataChanges: true },
       (snapshot) => {
         expensesLoaded = true;
+        expensesMeta = {
+          fromCache: snapshot.metadata.fromCache,
+          hasPendingWrites: snapshot.metadata.hasPendingWrites,
+        };
+
         const expenses: Expense[] = snapshot.docs.map((d) => {
           const data = d.data();
           return {
@@ -139,11 +167,8 @@ export function useGroupData(
         setState((prev) => ({
           ...prev,
           expenses,
-          hasPendingWrites:
-            prev.hasPendingWrites || snapshot.metadata.hasPendingWrites,
-          loading: !(groupLoaded && expensesLoaded && settlementsLoaded),
+          ...computeSyncFlags(),
         }));
-        maybeDone();
       },
       (err) => {
         setState((prev) => ({
@@ -159,6 +184,11 @@ export function useGroupData(
       { includeMetadataChanges: true },
       (snapshot) => {
         settlementsLoaded = true;
+        settlementsMeta = {
+          fromCache: snapshot.metadata.fromCache,
+          hasPendingWrites: snapshot.metadata.hasPendingWrites,
+        };
+
         const settlements: Settlement[] = snapshot.docs.map((d) => {
           const data = d.data();
           return {
@@ -172,11 +202,8 @@ export function useGroupData(
         setState((prev) => ({
           ...prev,
           settlements,
-          hasPendingWrites:
-            prev.hasPendingWrites || snapshot.metadata.hasPendingWrites,
-          loading: !(groupLoaded && expensesLoaded && settlementsLoaded),
+          ...computeSyncFlags(),
         }));
-        maybeDone();
       },
       (err) => {
         setState((prev) => ({

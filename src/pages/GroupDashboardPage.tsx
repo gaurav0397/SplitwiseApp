@@ -1,3 +1,4 @@
+import { disableNetwork, enableNetwork } from 'firebase/firestore';
 import {
   ArrowLeft,
   ArrowRight,
@@ -6,6 +7,7 @@ import {
   MessageCircle,
   Plus,
   Receipt,
+  RefreshCw,
   Settings,
   Share2,
   Sparkles,
@@ -22,7 +24,9 @@ import { SettleUpModal, type SettleUpTarget } from '../components/SettleUpModal'
 import { WhoAreYouModal } from '../components/WhoAreYouModal';
 import { useAuth } from '../hooks/useAuth';
 import { useGroupData } from '../hooks/useGroupData';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { formatINR } from '../lib/currency';
+import { getDb, isFirebaseConfigured } from '../lib/firebase';
 import { deleteSettlement, setSimplifyDebts } from '../lib/groupService';
 import { calculateGroupBalances } from '../lib/ledgerEngine';
 import { getSavedMemberId, saveMemberId } from '../lib/storage';
@@ -34,6 +38,7 @@ export function GroupDashboardPage() {
   const { groupSlug } = useParams<{ groupSlug: string }>();
   const navigate = useNavigate();
   const { uid, authReady, authError } = useAuth();
+  const isOnline = useOnlineStatus();
   const {
     group,
     expenses,
@@ -41,8 +46,10 @@ export function GroupDashboardPage() {
     loading,
     notFound,
     hasPendingWrites,
+    fromCache,
     error,
   } = useGroupData(groupSlug, authReady, uid);
+  const [resyncing, setResyncing] = useState(false);
 
   const [currentMemberId, setCurrentMemberId] = useState<string | null>(() =>
     groupSlug ? getSavedMemberId(groupSlug) : null,
@@ -121,6 +128,21 @@ export function GroupDashboardPage() {
   const handleToggleSimplify = async () => {
     if (!group || !groupSlug) return;
     await setSimplifyDebts(groupSlug, !group.simplifyDebts);
+  };
+
+  const handleManualResync = async () => {
+    if (resyncing || !isFirebaseConfigured) return;
+    setResyncing(true);
+    try {
+      const db = getDb();
+      await disableNetwork(db);
+      await enableNetwork(db);
+      setToast('Synced with server');
+    } catch {
+      setToast('Offline — will sync when connected');
+    } finally {
+      setResyncing(false);
+    }
   };
 
   const handleShareInvite = async () => {
@@ -309,6 +331,49 @@ export function GroupDashboardPage() {
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold border ${
+                resyncing || hasPendingWrites
+                  ? 'bg-amber-50 text-amber-700 border-amber-200'
+                  : isOnline && !fromCache
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200'
+              }`}
+              title={
+                resyncing || hasPendingWrites
+                  ? 'Syncing with Firestore'
+                  : isOnline && !fromCache
+                    ? 'Live real-time sync active'
+                    : 'Offline / cached data'
+              }
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  resyncing || hasPendingWrites
+                    ? 'bg-amber-500 animate-pulse'
+                    : isOnline && !fromCache
+                      ? 'bg-emerald-500'
+                      : 'bg-rose-500'
+                }`}
+              />
+              {resyncing || hasPendingWrites
+                ? 'Syncing'
+                : isOnline && !fromCache
+                  ? 'Live'
+                  : 'Offline'}
+            </span>
+            <button
+              type="button"
+              onClick={handleManualResync}
+              disabled={resyncing}
+              className="p-2 rounded-xl text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 transition-colors"
+              title="Force resync"
+              aria-label="Force resync"
+            >
+              <RefreshCw
+                className={`w-4 h-4 ${resyncing ? 'animate-spin' : ''}`}
+              />
+            </button>
             <button
               type="button"
               onClick={handleShareInvite}
