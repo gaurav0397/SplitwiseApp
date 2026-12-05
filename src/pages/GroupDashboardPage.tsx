@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  FileSpreadsheet,
   MessageCircle,
   Plus,
   Receipt,
@@ -20,6 +21,7 @@ import { AppShell } from '../components/AppShell';
 import { ExpenseDetailModal } from '../components/ExpenseDetailModal';
 import { ExpenseModal } from '../components/ExpenseModal';
 import { GroupSettingsModal } from '../components/GroupSettingsModal';
+import { ImportSplitwiseModal } from '../components/ImportSplitwiseModal';
 import { SettleUpModal, type SettleUpTarget } from '../components/SettleUpModal';
 import { WhoAreYouModal } from '../components/WhoAreYouModal';
 import { useAuth } from '../hooks/useAuth';
@@ -58,6 +60,7 @@ export function GroupDashboardPage() {
   const [activeTab, setActiveTab] = useState<FeedTab>('EXPENSES');
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [expenseModalOpen, setExpenseModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [detailExpense, setDetailExpense] = useState<Expense | null>(null);
@@ -598,16 +601,26 @@ export function GroupDashboardPage() {
 
           {activeTab === 'EXPENSES' ? (
             expenses.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center space-y-2">
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center space-y-3">
                 <div className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-500 mx-auto flex items-center justify-center">
                   <Receipt className="w-5 h-5" />
                 </div>
-                <p className="text-sm font-semibold text-slate-800">
-                  No expenses yet
-                </p>
-                <p className="text-xs text-slate-500">
-                  Tap <span className="font-semibold">+ Add Expense</span> below to split your first bill.
-                </p>
+                <div>
+                  <p className="text-sm font-semibold text-slate-800">
+                    No expenses yet
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Tap <span className="font-semibold">+ Add Expense</span> below to split your first bill.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setImportModalOpen(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition-colors"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  Import Splitwise Excel/CSV
+                </button>
               </div>
             ) : (
               <div className="space-y-2">
@@ -827,6 +840,16 @@ export function GroupDashboardPage() {
         expenses={expenses}
         settlements={settlements}
         onClose={() => setSettingsOpen(false)}
+        onOpenImport={() => setImportModalOpen(true)}
+      />
+
+      <ImportSplitwiseModal
+        open={importModalOpen}
+        groupSlug={groupSlug}
+        groupMembers={group.members}
+        currentMemberId={currentMemberId}
+        onClose={() => setImportModalOpen(false)}
+        onImported={(message) => setToast(message)}
       />
 
       <ExpenseModal
