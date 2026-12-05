@@ -1,4 +1,4 @@
-import { Plus, Settings, Trash2, X } from 'lucide-react';
+import { FileSpreadsheet, Plus, Settings, Trash2, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { updateGroupSettings } from '../lib/groupService';
 import { createMemberId } from '../lib/slug';
@@ -10,6 +10,7 @@ interface GroupSettingsModalProps {
   expenses: Expense[];
   settlements: Settlement[];
   onClose: () => void;
+  onOpenImport?: () => void;
 }
 
 export function GroupSettingsModal({
@@ -18,6 +19,7 @@ export function GroupSettingsModal({
   expenses,
   settlements,
   onClose,
+  onOpenImport,
 }: GroupSettingsModalProps) {
   const [name, setName] = useState(group.name);
   const [members, setMembers] = useState<Member[]>(group.members);
@@ -202,6 +204,22 @@ export function GroupSettingsModal({
           >
             {saving ? 'Saving…' : 'Save Changes'}
           </button>
+
+          {onOpenImport && (
+            <div className="pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenImport();
+                }}
+                className="w-full py-2.5 px-4 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 text-emerald-800 text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                Import Splitwise Excel/CSV
+              </button>
+            </div>
+          )}
         </form>
       </div>
     </div>
