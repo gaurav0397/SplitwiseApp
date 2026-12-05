@@ -23,11 +23,17 @@ A real-time, offline-capable Progressive Web App (PWA) for splitting group expen
    ```bash
    cp .env.example .env
    ```
-3. Run unit tests for the ledger engine:
+3. Run unit tests (Vitest) and coverage:
    ```bash
    npm test
+   npm run test:coverage
    ```
-4. Start the dev server:
+4. Run two-phone real-time sync E2E tests (requires Chromium + `.env` Firebase config):
+   ```bash
+   npx playwright install chromium
+   npm run test:e2e
+   ```
+5. Start the dev server:
    ```bash
    npm run dev
    ```

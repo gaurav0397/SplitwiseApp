@@ -28,7 +28,11 @@ import { useAuth } from '../hooks/useAuth';
 import { useGroupData } from '../hooks/useGroupData';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { formatINR } from '../lib/currency';
-import { getDb, isFirebaseConfigured } from '../lib/firebase';
+import {
+  getDb,
+  hasActiveFirestoreWrites,
+  isFirebaseConfigured,
+} from '../lib/firebase';
 import { deleteSettlement, setSimplifyDebts } from '../lib/groupService';
 import { calculateGroupBalances } from '../lib/ledgerEngine';
 import { getSavedMemberId, saveMemberId } from '../lib/storage';
@@ -135,10 +139,18 @@ export function GroupDashboardPage() {
 
   const handleManualResync = async () => {
     if (resyncing || !isFirebaseConfigured) return;
+    if (hasPendingWrites || hasActiveFirestoreWrites()) {
+      setToast('Writes in progress — syncing automatically');
+      return;
+    }
     setResyncing(true);
     try {
       const db = getDb();
       await disableNetwork(db);
+      if (hasActiveFirestoreWrites()) {
+        await enableNetwork(db);
+        return;
+      }
       await enableNetwork(db);
       setToast('Synced with server');
     } catch {
@@ -368,7 +380,7 @@ export function GroupDashboardPage() {
             <button
               type="button"
               onClick={handleManualResync}
-              disabled={resyncing}
+              disabled={resyncing || hasPendingWrites || hasActiveFirestoreWrites()}
               className="p-2 rounded-xl text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 transition-colors"
               title="Force resync"
               aria-label="Force resync"
