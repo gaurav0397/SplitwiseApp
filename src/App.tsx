@@ -9,32 +9,47 @@ export function App() {
   useEffect(() => {
     if (!isFirebaseConfigured) return;
 
-    const resumeNetwork = () => {
+    let resumeTimer: number | null = null;
+
+    const scheduleNetworkResume = () => {
       if (document.visibilityState === 'hidden') return;
-      try {
-        const db = getDb();
-        void enableNetwork(db).catch(() => {
-          // Ignore transient reconnect errors when device has no connectivity
-        });
-      } catch {
-        // Ignore if Firestore is not initialized
+      if (resumeTimer !== null) {
+        window.clearTimeout(resumeTimer);
       }
+      resumeTimer = window.setTimeout(() => {
+        resumeTimer = null;
+        if (document.visibilityState === 'hidden') return;
+        try {
+          const db = getDb();
+          void enableNetwork(db).catch(() => {
+            // Ignore transient reconnect errors when device has no connectivity
+          });
+        } catch {
+          // Ignore if Firestore is not initialized
+        }
+      }, 500);
     };
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        resumeNetwork();
+        scheduleNetworkResume();
+      } else if (resumeTimer !== null) {
+        window.clearTimeout(resumeTimer);
+        resumeTimer = null;
       }
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', resumeNetwork);
-    window.addEventListener('online', resumeNetwork);
+    window.addEventListener('focus', scheduleNetworkResume);
+    window.addEventListener('online', scheduleNetworkResume);
 
     return () => {
+      if (resumeTimer !== null) {
+        window.clearTimeout(resumeTimer);
+      }
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', resumeNetwork);
-      window.removeEventListener('online', resumeNetwork);
+      window.removeEventListener('focus', scheduleNetworkResume);
+      window.removeEventListener('online', scheduleNetworkResume);
     };
   }, []);
 

@@ -1,9 +1,14 @@
-import { initializeApp, type FirebaseApp } from 'firebase/app';
+import {
+  getApp,
+  getApps,
+  initializeApp,
+  type FirebaseApp,
+} from 'firebase/app';
 import { getAuth, signInAnonymously, type Auth } from 'firebase/auth';
 import {
+  getFirestore,
   initializeFirestore,
   persistentLocalCache,
-  persistentMultipleTabManager,
   type Firestore,
 } from 'firebase/firestore';
 
@@ -25,13 +30,34 @@ let dbInstance: Firestore | null = null;
 let authInstance: Auth | null = null;
 
 if (isFirebaseConfigured) {
-  app = initializeApp(firebaseConfig);
-  dbInstance = initializeFirestore(app, {
-    localCache: persistentLocalCache({
-      tabManager: persistentMultipleTabManager(),
-    }),
-  });
+  if (getApps().length === 0) {
+    app = initializeApp(firebaseConfig);
+    dbInstance = initializeFirestore(app, {
+      localCache: persistentLocalCache(),
+      experimentalAutoDetectLongPolling: true,
+    });
+  } else {
+    app = getApp();
+    dbInstance = getFirestore(app);
+  }
   authInstance = getAuth(app);
+}
+
+let activeFirestoreWrites = 0;
+
+export function hasActiveFirestoreWrites(): boolean {
+  return activeFirestoreWrites > 0;
+}
+
+export async function trackFirestoreWrite<T>(
+  operation: () => Promise<T>,
+): Promise<T> {
+  activeFirestoreWrites += 1;
+  try {
+    return await operation();
+  } finally {
+    activeFirestoreWrites = Math.max(0, activeFirestoreWrites - 1);
+  }
 }
 
 export function getDb(): Firestore {
