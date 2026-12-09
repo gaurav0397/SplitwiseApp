@@ -8,6 +8,7 @@ import {
   parseRupeesToPaise,
 } from '../lib/currency';
 import { recordSettlement } from '../lib/groupService';
+import { sendGroupPushNotification } from '../lib/pushNotifications';
 import type { Member } from '../types/models';
 
 export interface SettleUpTarget {
@@ -19,7 +20,9 @@ export interface SettleUpTarget {
 interface SettleUpModalProps {
   open: boolean;
   groupSlug: string;
+  groupName: string;
   members: Member[];
+  currentMemberId: string | null;
   target: SettleUpTarget | null;
   onClose: () => void;
 }
@@ -27,7 +30,9 @@ interface SettleUpModalProps {
 export function SettleUpModal({
   open,
   groupSlug,
+  groupName,
   members,
+  currentMemberId,
   target,
   onClose,
 }: SettleUpModalProps) {
@@ -85,6 +90,15 @@ export function SettleUpModal({
         fromId,
         toId,
         amountPaise,
+      });
+      const fromName = members.find((m) => m.id === fromId)?.name ?? 'Someone';
+      const toName = members.find((m) => m.id === toId)?.name ?? 'Someone';
+      sendGroupPushNotification({
+        groupSlug,
+        title: groupName || 'SplitLocal',
+        body: `${fromName} paid ${toName} ${formatINR(amountPaise)}`,
+        url: `/g/${groupSlug}`,
+        excludeMemberId: currentMemberId ?? fromId,
       });
       onClose();
     } catch (err: unknown) {

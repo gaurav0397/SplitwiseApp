@@ -151,19 +151,28 @@ export function useGroupData(
           hasPendingWrites: snapshot.metadata.hasPendingWrites,
         };
 
-        const expenses: Expense[] = snapshot.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            description: String(data.description ?? ''),
-            amountPaise: Number(data.amountPaise ?? 0),
-            paidById: String(data.paidById ?? ''),
-            splitType: data.splitType ?? 'EQUAL',
-            splits: Array.isArray(data.splits) ? data.splits : [],
-            date: Number(data.date ?? 0),
-            createdBy: String(data.createdBy ?? ''),
-          };
-        });
+        const expenses: Expense[] = snapshot.docs
+          .map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              description: String(data.description ?? ''),
+              amountPaise: Number(data.amountPaise ?? 0),
+              paidById: String(data.paidById ?? ''),
+              splitType: data.splitType ?? 'EQUAL',
+              splits: Array.isArray(data.splits) ? data.splits : [],
+              date: Number(data.date ?? 0),
+              createdBy: String(data.createdBy ?? ''),
+              createdAt:
+                typeof data.createdAt === 'number' ? data.createdAt : undefined,
+            };
+          })
+          .sort(
+            (a, b) =>
+              b.date - a.date ||
+              (b.createdAt ?? 0) - (a.createdAt ?? 0) ||
+              b.id.localeCompare(a.id),
+          );
         setState((prev) => ({
           ...prev,
           expenses,
@@ -189,16 +198,18 @@ export function useGroupData(
           hasPendingWrites: snapshot.metadata.hasPendingWrites,
         };
 
-        const settlements: Settlement[] = snapshot.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            fromId: String(data.fromId ?? ''),
-            toId: String(data.toId ?? ''),
-            amountPaise: Number(data.amountPaise ?? 0),
-            date: Number(data.date ?? 0),
-          };
-        });
+        const settlements: Settlement[] = snapshot.docs
+          .map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              fromId: String(data.fromId ?? ''),
+              toId: String(data.toId ?? ''),
+              amountPaise: Number(data.amountPaise ?? 0),
+              date: Number(data.date ?? 0),
+            };
+          })
+          .sort((a, b) => b.date - a.date || b.id.localeCompare(a.id));
         setState((prev) => ({
           ...prev,
           settlements,
