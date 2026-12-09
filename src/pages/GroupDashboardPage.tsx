@@ -4,6 +4,8 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  Cloud,
+  CloudAlert,
   FileSpreadsheet,
   MessageCircle,
   Plus,
@@ -25,6 +27,7 @@ import { ImportSplitwiseModal } from '../components/ImportSplitwiseModal';
 import { SettleUpModal, type SettleUpTarget } from '../components/SettleUpModal';
 import { WhoAreYouModal } from '../components/WhoAreYouModal';
 import { useAuth } from '../hooks/useAuth';
+import { useAutoDriveBackup } from '../hooks/useAutoDriveBackup';
 import { useGroupData } from '../hooks/useGroupData';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { formatINR } from '../lib/currency';
@@ -33,6 +36,7 @@ import {
   hasActiveFirestoreWrites,
   isFirebaseConfigured,
 } from '../lib/firebase';
+import { isGoogleDriveConfigured } from '../lib/googleDriveBackup';
 import { deleteSettlement, setSimplifyDebts } from '../lib/groupService';
 import { calculateGroupBalances } from '../lib/ledgerEngine';
 import { getSavedMemberId, saveMemberId } from '../lib/storage';
@@ -55,6 +59,12 @@ export function GroupDashboardPage() {
     fromCache,
     error,
   } = useGroupData(groupSlug, authReady, uid);
+  const driveBackup = useAutoDriveBackup({
+    group,
+    expenses,
+    settlements,
+    loading,
+  });
   const [resyncing, setResyncing] = useState(false);
 
   const [currentMemberId, setCurrentMemberId] = useState<string | null>(() =>
@@ -377,6 +387,54 @@ export function GroupDashboardPage() {
                   ? 'Live'
                   : 'Offline'}
             </span>
+            {isGoogleDriveConfigured && driveBackup.connected && (
+              driveBackup.status === 'needs_reauth' ||
+              driveBackup.status === 'error' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void driveBackup
+                      .resumeDriveSession()
+                      .then(() =>
+                        setToast('Google Drive backup resumed & synced'),
+                      )
+                      .catch(() =>
+                        setToast('Could not resume Google Drive session'),
+                      );
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors"
+                  title="Tap to refresh Google Drive session"
+                >
+                  <CloudAlert className="w-3 h-3 shrink-0" />
+                  <span className="whitespace-nowrap">
+                    Drive paused · Tap to resume
+                  </span>
+                </button>
+              ) : driveBackup.status === 'syncing' ? (
+                <span
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200"
+                  title="Backing up to Google Drive…"
+                >
+                  <Cloud className="w-3.5 h-3.5 animate-pulse" />
+                  <RefreshCw className="w-2.5 h-2.5 animate-spin" />
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setToast(
+                      `Auto-backed up to ${driveBackup.email ?? 'Google Drive'}`,
+                    )
+                  }
+                  className="inline-flex items-center gap-0.5 px-2 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
+                  title={`Backed up to ${driveBackup.email ?? 'Google Drive'}`}
+                  aria-label="Google Drive auto-backup active"
+                >
+                  <Cloud className="w-3.5 h-3.5" />
+                  <Check className="w-3 h-3" />
+                </button>
+              )
+            )}
             <button
               type="button"
               onClick={handleManualResync}
@@ -851,8 +909,10 @@ export function GroupDashboardPage() {
         group={group}
         expenses={expenses}
         settlements={settlements}
+        driveBackup={driveBackup}
         onClose={() => setSettingsOpen(false)}
         onOpenImport={() => setImportModalOpen(true)}
+        onToast={(message) => setToast(message)}
       />
 
       <ImportSplitwiseModal
