@@ -29,6 +29,7 @@ export interface Expense {
   splits: ExpenseSplit[];
   date: number;
   createdBy: string;
+  createdAt?: number;
 }
 
 export interface Settlement {

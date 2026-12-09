@@ -2,6 +2,7 @@ import { disableNetwork, enableNetwork } from 'firebase/firestore';
 import {
   ArrowLeft,
   ArrowRight,
+  Bell,
   Check,
   CheckCircle2,
   Cloud,
@@ -39,6 +40,13 @@ import {
 import { isGoogleDriveConfigured } from '../lib/googleDriveBackup';
 import { deleteSettlement, setSimplifyDebts } from '../lib/groupService';
 import { calculateGroupBalances } from '../lib/ledgerEngine';
+import {
+  disableGroupNotifications,
+  enableGroupNotifications,
+  isGroupAlertsEnabled,
+  isIosNonStandalone,
+  subscribeForegroundMessages,
+} from '../lib/pushNotifications';
 import { getSavedMemberId, saveMemberId } from '../lib/storage';
 import type { Expense } from '../types/models';
 
@@ -66,6 +74,10 @@ export function GroupDashboardPage() {
     loading,
   });
   const [resyncing, setResyncing] = useState(false);
+  const [alertsEnabled, setAlertsEnabled] = useState<boolean>(() =>
+    groupSlug ? isGroupAlertsEnabled(groupSlug) : false,
+  );
+  const [alertsBusy, setAlertsBusy] = useState(false);
 
   const [currentMemberId, setCurrentMemberId] = useState<string | null>(() =>
     groupSlug ? getSavedMemberId(groupSlug) : null,
@@ -87,7 +99,15 @@ export function GroupDashboardPage() {
   useEffect(() => {
     if (!groupSlug) return;
     setCurrentMemberId(getSavedMemberId(groupSlug));
+    setAlertsEnabled(isGroupAlertsEnabled(groupSlug));
   }, [groupSlug]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeForegroundMessages((alert) => {
+      setToast(`${alert.title}: ${alert.body}`);
+    });
+    return unsubscribe;
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -145,6 +165,39 @@ export function GroupDashboardPage() {
   const handleToggleSimplify = async () => {
     if (!group || !groupSlug) return;
     await setSimplifyDebts(groupSlug, !group.simplifyDebts);
+  };
+
+  const handleToggleAlerts = async () => {
+    if (!groupSlug || alertsBusy) return;
+    if (isIosNonStandalone()) {
+      setToast(
+        'Tap Share -> Add to Home Screen first to enable iPhone push notifications.',
+      );
+      return;
+    }
+    if (!currentMemberId) {
+      setIdentityPickerOpen(true);
+      return;
+    }
+
+    setAlertsBusy(true);
+    try {
+      if (alertsEnabled) {
+        await disableGroupNotifications(groupSlug);
+        setAlertsEnabled(false);
+        setToast('Group alerts turned off');
+      } else {
+        await enableGroupNotifications(groupSlug, currentMemberId);
+        setAlertsEnabled(true);
+        setToast('Alerts enabled for this group');
+      }
+    } catch (err: unknown) {
+      setToast(
+        err instanceof Error ? err.message : 'Could not update push alerts.',
+      );
+    } finally {
+      setAlertsBusy(false);
+    }
   };
 
   const handleManualResync = async () => {
@@ -435,6 +488,29 @@ export function GroupDashboardPage() {
                 </button>
               )
             )}
+            <button
+              type="button"
+              onClick={handleToggleAlerts}
+              disabled={alertsBusy}
+              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-semibold transition-colors ${
+                alertsEnabled
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                  : 'text-slate-600 hover:text-emerald-700 hover:bg-emerald-50'
+              }`}
+              title={
+                isIosNonStandalone()
+                  ? 'Tap Share -> Add to Home Screen first to enable iPhone push notifications.'
+                  : alertsEnabled
+                    ? 'Alerts On (tap to disable)'
+                    : 'Enable Alerts'
+              }
+              aria-label={alertsEnabled ? 'Alerts On' : 'Enable Alerts'}
+            >
+              <Bell className={`w-4 h-4 ${alertsEnabled ? 'fill-emerald-500/20' : ''}`} />
+              <span className="hidden sm:inline">
+                {alertsEnabled ? 'Alerts On' : 'Enable Alerts'}
+              </span>
+            </button>
             <button
               type="button"
               onClick={handleManualResync}
@@ -927,6 +1003,7 @@ export function GroupDashboardPage() {
       <ExpenseModal
         open={expenseModalOpen}
         groupSlug={groupSlug}
+        groupName={group.name}
         members={group.members}
         currentMemberId={currentMemberId}
         editingExpense={editingExpense}
@@ -948,7 +1025,9 @@ export function GroupDashboardPage() {
       <SettleUpModal
         open={settleModalOpen}
         groupSlug={groupSlug}
+        groupName={group.name}
         members={group.members}
+        currentMemberId={currentMemberId}
         target={settleTarget}
         onClose={() => {
           setSettleModalOpen(false);

@@ -52,8 +52,10 @@ A real-time, offline-capable Progressive Web App (PWA) for splitting group expen
 4. **Publish Security Rules:**
    - Open **Firestore Database → Rules** and paste the contents of `firestore.rules` (or deploy via `firebase deploy --only firestore:rules`).
    - These rules allow authenticated (`signInAnonymously`) access to known `groups/{groupSlug}` documents and their `expenses` / `settlements` subcollections while blocking `list` queries on `groups`.
-5. **Register Web App:**
+5. **Register Web App & Web Push (Optional for Push Alerts):**
    - Go to **Project Settings → Your apps → Add app (Web)** and copy the `firebaseConfig` values into `.env`.
+   - Under **Project Settings → Cloud Messaging → Web configuration**, generate a **Web Push certificate** key pair and set `VITE_FIREBASE_VAPID_KEY` in `.env` / Vercel.
+   - Under **Project Settings → Service accounts**, generate a private key JSON and add `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` to Vercel Environment Variables so `/api/notify` can send push notifications.
 
 ---
 

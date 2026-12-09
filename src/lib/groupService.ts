@@ -155,6 +155,7 @@ export async function addExpense(
       splits: sanitizeSplits(input.splits),
       date: input.date,
       createdBy: input.createdBy,
+      createdAt: Date.now(),
     });
     return ref.id;
   });

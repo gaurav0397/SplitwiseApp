@@ -12,11 +12,13 @@ import {
   calculatePercentageSplit,
   calculateSharesSplit,
 } from '../lib/ledgerEngine';
+import { sendGroupPushNotification } from '../lib/pushNotifications';
 import type { Expense, ExpenseSplit, Member, SplitType } from '../types/models';
 
 interface ExpenseModalProps {
   open: boolean;
   groupSlug: string;
+  groupName: string;
   members: Member[];
   currentMemberId: string | null;
   editingExpense: Expense | null;
@@ -38,18 +40,26 @@ function toDateInputValue(timestampMs: number): string {
   return `${year}-${month}-${day}`;
 }
 
-function fromDateInputValue(value: string): number {
+function fromDateInputValue(value: string, existingDate?: number): number {
+  if (existingDate !== undefined && value === toDateInputValue(existingDate)) {
+    return existingDate;
+  }
+  const now = Date.now();
+  if (value === toDateInputValue(now)) {
+    return now;
+  }
   const parts = value.split('-').map((p) => Number.parseInt(p, 10));
   if (parts.length === 3 && parts.every((n) => Number.isFinite(n))) {
-    // Store at noon local time to avoid timezone day-shift edge cases
+    // Store at noon local time for non-today dates to avoid timezone day-shift edge cases
     return new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0).getTime();
   }
-  return Date.now();
+  return now;
 }
 
 export function ExpenseModal({
   open,
   groupSlug,
+  groupName,
   members,
   currentMemberId,
   editingExpense,
@@ -364,15 +374,25 @@ export function ExpenseModal({
         paidById,
         splitType,
         splits: splitComputation.splits,
-        date: fromDateInputValue(dateStr),
+        date: fromDateInputValue(dateStr, editingExpense?.date),
       };
 
       if (editingExpense) {
         await updateExpense(groupSlug, editingExpense.id, payload);
       } else {
+        const actorId = currentMemberId ?? paidById;
         await addExpense(groupSlug, {
           ...payload,
-          createdBy: currentMemberId ?? paidById,
+          createdBy: actorId,
+        });
+        const actorName =
+          members.find((m) => m.id === actorId)?.name ?? 'Someone';
+        sendGroupPushNotification({
+          groupSlug,
+          title: groupName || 'SplitLocal',
+          body: `${actorName} added ${description.trim()} (${formatINR(totalPaise)})`,
+          url: `/g/${groupSlug}`,
+          excludeMemberId: actorId,
         });
       }
       onClose();

@@ -12,7 +12,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? '',
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ?? '',
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID ?? '',
@@ -58,6 +58,15 @@ export async function trackFirestoreWrite<T>(
   } finally {
     activeFirestoreWrites = Math.max(0, activeFirestoreWrites - 1);
   }
+}
+
+export function getFirebaseApp(): FirebaseApp {
+  if (!app) {
+    throw new Error(
+      'Firebase is not configured. Add VITE_FIREBASE_* values to your .env file.',
+    );
+  }
+  return app;
 }
 
 export function getDb(): Firestore {
